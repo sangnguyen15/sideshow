@@ -53,6 +53,7 @@
     var settings = Storage.getSettings();
     Slideshow.init(settings, updateStatus, showError);
     EventCards.init(settings, Slideshow);
+    if (typeof HourChime !== 'undefined') HourChime.init(Slideshow);   // báo giờ tròn (giờ lấy từ GAS)
 
     window.addEventListener('offline', function () {
       if (Slideshow.isPlaying) Slideshow.handleOffline();
