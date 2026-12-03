@@ -543,3 +543,115 @@ body.idle #status-bar {
     font-size: 1rem;
   }
 }
+
+/* ========== HOUR CHIME – báo giờ tròn, full màn hình, kiểu C (nền kem, viền vàng như frame thiệp) ========== */
+.hour-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 200;               /* trên event-overlay (80), nút bánh răng (90), panel (100) */
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #fdfaf4;
+  background: radial-gradient(ellipse at 50% 35%, #ffffff 0%, #fdfaf4 55%, #f6ecd6 100%);
+  color: #5c4a28;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  cursor: none;
+  /* ẩn hẳn sau khi fade-out xong để không tốn render */
+  transition: opacity 0.4s ease, visibility 0s linear 0.4s;
+}
+
+.hour-overlay.show {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transition: opacity 0.4s ease, visibility 0s linear 0s;
+}
+
+/* Viền vàng đôi giống frame sinh nhật / cưới */
+.hour-overlay::before {
+  content: "";
+  position: absolute;
+  inset: 1.2vmin;
+  border: 0.6vmin solid #c9a227;
+  border-radius: 1.2vmin;
+  box-shadow: 0 0 0 0.28vmin #fffbee;
+  pointer-events: none;
+}
+.hour-overlay::after {
+  content: "";
+  position: absolute;
+  inset: 2.6vmin;
+  border: 0.18vmin solid rgba(201, 162, 39, 0.45);
+  border-radius: 0.6vmin;
+  pointer-events: none;
+}
+
+.hc-inner {
+  position: relative;
+  z-index: 1;
+  text-align: center;
+  max-width: 100%;
+  padding: 0 6vmin;
+}
+
+/* Giờ: số rất lớn, vàng gold đậm trên nền kem */
+.hc-time {
+  font-size: 30vmin;                       /* dự phòng cho WebView cũ */
+  font-size: min(36vmin, 28vw);
+  font-weight: 800;
+  line-height: 0.95;
+  letter-spacing: 0.02em;
+  font-variant-numeric: lining-nums tabular-nums;
+  color: #b8891a;
+}
+
+@supports ((-webkit-background-clip: text) or (background-clip: text)) {
+  .hc-time {
+    background: linear-gradient(175deg, #d4a020 0%, #b8891a 45%, #7a5c08 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    -webkit-text-fill-color: transparent;
+  }
+}
+
+.hc-rule {
+  width: min(60%, 80vmin);
+  height: 0.3vmin;
+  min-height: 2px;
+  margin: 3vmin auto 2.6vmin;
+  background: linear-gradient(90deg, transparent, #c9a227, transparent);
+}
+
+/* Thứ */
+.hc-dow {
+  font-size: 6vmin;
+  font-size: min(8vmin, 6vw);
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: 0.04em;
+  color: #8a6912;
+}
+
+/* Ngày tháng năm dương lịch: to */
+.hc-solar {
+  margin-top: 0.6vmin;
+  font-size: 8vmin;
+  font-size: min(10.5vmin, 7.6vw);
+  font-weight: 800;
+  line-height: 1.2;
+  color: #5c4a28;
+}
+
+/* Âm lịch */
+.hc-lunar {
+  margin-top: 1.8vmin;
+  font-size: 5vmin;
+  font-size: min(7vmin, 5vw);
+  font-weight: 700;
+  line-height: 1.3;
+  color: #7d6638;
+}
