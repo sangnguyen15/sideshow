@@ -29,6 +29,17 @@
   <!-- ========== EVENT CARD OVERLAY ========== -->
   <div id="event-overlay" class="event-overlay" aria-hidden="true"></div>
 
+  <!-- ========== HOUR CHIME OVERLAY (báo giờ tròn – lớp trên cùng) ========== -->
+  <div id="hour-overlay" class="hour-overlay" aria-hidden="true">
+    <div class="hc-inner">
+      <p class="hc-time" id="hc-time">00:00</p>
+      <div class="hc-rule" aria-hidden="true"></div>
+      <p class="hc-dow" id="hc-dow"></p>
+      <p class="hc-solar" id="hc-solar"></p>
+      <p class="hc-lunar" id="hc-lunar"></p>
+    </div>
+  </div>
+
   <!-- ========== CONTROL PANEL ========== -->
   <div id="control-panel" class="panel hidden">
     <div class="panel-header">
@@ -146,6 +157,7 @@
   <script src="js/drive.js"></script>
   <script src="js/slideshow.js"></script>
   <script src="js/events.js"></script>
+  <script src="js/hourchime.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>
