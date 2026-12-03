@@ -15,6 +15,11 @@ var EventCards = {
   pendingShow: false,
   slideshowRef: null,
 
+  /* ── Báo giờ (HourChime): đóng băng thời gian còn lại của thiệp đang chiếu ── */
+  _hideDeadline: null,      // epoch ms khi hideTimer sẽ nổ (null = không có hẹn giờ đang chờ)
+  _chimePaused: false,
+  _chimeRemainMs: null,
+
   FRAME_BASE: 'preview-frames/',
 
   init: function (settings, slideshow) {
@@ -112,6 +117,9 @@ var EventCards = {
   clearTimers: function () {
     if (this.intervalTimer) { clearInterval(this.intervalTimer); this.intervalTimer = null; }
     if (this.hideTimer)     { clearTimeout(this.hideTimer);      this.hideTimer     = null; }
+    this._hideDeadline  = null;
+    this._chimePaused   = false;
+    this._chimeRemainMs = null;
   },
 
   stop: function () {
@@ -194,12 +202,61 @@ var EventCards = {
     var self = this;
 
     if (this.hideTimer) clearTimeout(this.hideTimer);
+    this._hideDeadline = Date.now() + sec * 1000;
     this.hideTimer = setTimeout(function () {
-      /* Chuyển sang sự kiện tiếp theo */
-      self.eventIndex++;
-      self.visible = false;
-      self.showNext();
+      self._onEventTimeUp();
     }, sec * 1000);
+  },
+
+  /** Hết thời gian 1 thiệp (hoặc bị bỏ phần còn lại sau báo giờ): chuyển sang sự kiện tiếp theo */
+  _onEventTimeUp: function () {
+    this._hideDeadline = null;
+    this.eventIndex++;
+    this.visible = false;
+    this.showNext();
+  },
+
+  /**
+   * HourChime bắt đầu hiện: đóng băng thời gian còn lại của thiệp đang chiếu.
+   * Overlay thiệp vẫn nằm yên bên dưới (báo giờ chỉ che lên trên, không sửa DOM thiệp).
+   */
+  pauseForChime: function () {
+    this._chimePaused   = false;
+    this._chimeRemainMs = null;
+    if (!this.visible || !this.hideTimer || this._hideDeadline === null) return;
+
+    var remain = this._hideDeadline - Date.now();
+    clearTimeout(this.hideTimer);
+    this.hideTimer     = null;
+    this._hideDeadline = null;
+    this._chimeRemainMs = remain > 0 ? remain : 0;
+    this._chimePaused   = true;
+  },
+
+  /**
+   * HourChime đã tắt xong: thiệp chạy nốt phần còn lại.
+   * Còn dưới HourChime.SKIP_BELOW_MS thì bỏ, sang thiệp kế (hoặc kết thúc chuỗi) ngay.
+   * @returns {boolean} true nếu thiệp đã được trả quyền chạy tiếp
+   */
+  resumeAfterChime: function () {
+    if (!this._chimePaused) return false;
+    var remain = this._chimeRemainMs;
+    this._chimePaused   = false;
+    this._chimeRemainMs = null;
+    if (!this.visible) return false;              /* thiệp đã bị stop() trong lúc báo giờ */
+
+    var skip = (typeof HourChime !== 'undefined' && HourChime.SKIP_BELOW_MS) || 30000;
+    if (remain === null || remain < skip) {
+      this._onEventTimeUp();
+      return true;
+    }
+
+    var self = this;
+    this._hideDeadline = Date.now() + remain;
+    this.hideTimer = setTimeout(function () {
+      self._onEventTimeUp();
+    }, remain);
+    return true;
   },
 
   /**
