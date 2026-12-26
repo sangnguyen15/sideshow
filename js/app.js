@@ -702,10 +702,20 @@
   function startTelegramWatchers() {
     if (telegramWatchTimer) return;
     function tick() {
-      var now = new Date();
-      var h = now.getHours();
-      var m = now.getMinutes();
-      var day = todayKey(now);
+      var h, m, day;
+      if (typeof HourChime !== 'undefined' && HourChime.started) {
+        // Giờ hệ thống (Việt Nam, từ GAS) – không dùng đồng hồ box vì box có thể sai giờ / ngày
+        if (!HourChime.synced) return;          // chưa có giờ chuẩn: đợi lượt kiểm tra sau
+        var t = HourChime.today();
+        h = t.hour;
+        m = t.minute;
+        day = t.key;
+      } else {
+        var now = new Date();
+        h = now.getHours();
+        m = now.getMinutes();
+        day = todayKey(now);
+      }
       if (h > 7 || (h === 7 && m >= 5)) {
         trySendOncePerDay('on', 'telegram_on_date', day);
       }

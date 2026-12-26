@@ -17,6 +17,10 @@ var EventCards = {
 
   /* ── Báo giờ (HourChime): đóng băng thời gian còn lại của thiệp đang chiếu ── */
   _hideDeadline: null,      // epoch ms khi hideTimer sẽ nổ (null = không có hẹn giờ đang chờ)
+
+  /* ── Chọn thiệp theo NGÀY GIỜ HỆ THỐNG (giờ Việt Nam từ GAS), không theo đồng hồ box ── */
+  allEvents: null,          // toàn bộ sự kiện lần nạp gần nhất (để chọn lại khi đổi ngày)
+  _dayKey: null,            // 'tháng-ngày' đã dùng để lọc eventsToday
   _chimePaused: false,
   _chimeRemainMs: null,
 
@@ -31,15 +35,41 @@ var EventCards = {
     this.settings = settings || this.settings;
   },
 
-  setEventsFromConfig: function (allEvents) {
+  /** Ngày hôm nay: ưu tiên giờ chuẩn Việt Nam từ GAS (HourChime), chưa đồng bộ được thì dùng đồng hồ box */
+  getToday: function () {
+    if (typeof HourChime !== 'undefined' && HourChime.today) {
+      var t = HourChime.today();
+      return { month: t.month, day: t.day };
+    }
     var now = new Date();
-    var m   = now.getMonth() + 1;
-    var d   = now.getDate();
+    return { month: now.getMonth() + 1, day: now.getDate() };
+  },
+
+  setEventsFromConfig: function (allEvents) {
+    var today = this.getToday();
+    var m = today.month;
+    var d = today.day;
     var list = (allEvents || []).filter(function (ev) {
       return Number(ev.month) === m && Number(ev.day) === d;
     });
+    this.allEvents   = allEvents || [];
+    this._dayKey     = m + '-' + d;
     this.eventsToday = list;
     this.eventIndex  = 0;
+  },
+
+  /**
+   * Chọn lại thiệp của hôm nay khi ngày hệ thống thay đổi (vừa đồng bộ xong giờ GAS,
+   * hoặc sang ngày mới mà box vẫn đang bật). HourChime gọi mỗi giây khi phát hiện ngày lệch.
+   * Không đụng gì khi thiệp đang hiển thị (đổi danh sách giữa chuỗi sẽ làm sai eventIndex),
+   * lần kiểm tra sau sẽ thử lại.
+   * @returns {boolean} true nếu đã chọn lại
+   */
+  refreshForToday: function () {
+    if (!this.allEvents || this.visible) return false;
+    this.setEventsFromConfig(this.allEvents);
+    if (this.slideshowRef && this.slideshowRef.isPlaying) this.onSlideshowStarted();
+    return true;
   },
 
   toImageUrl: function (link) {

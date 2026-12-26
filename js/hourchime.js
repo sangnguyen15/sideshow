@@ -84,6 +84,29 @@ var HourChime = {
     return Date.now() + this.offsetMs;
   },
 
+  /**
+   * Ngày giờ hệ thống hiện tại (giờ Việt Nam, đồng bộ từ GAS). Các module khác (thiệp, Telegram)
+   * dùng hàm này thay cho đồng hồ box. key có dạng 'năm-tháng-ngày' (không đệm số 0).
+   * synced = false nghĩa là chưa đồng bộ được với GAS (đang dùng tạm đồng hồ box, quy đổi UTC+7).
+   */
+  today: function () {
+    var p = this.vnParts(this.nowMs());
+    return {
+      year: p.year, month: p.month, day: p.day,
+      hour: p.hour, minute: p.minute, second: p.second,
+      key: p.year + '-' + p.month + '-' + p.day,
+      synced: this.synced
+    };
+  },
+
+  /** Ngày hệ thống đã đổi so với ngày thiệp đang dùng → chọn lại thiệp của hôm nay */
+  syncEventDay: function () {
+    if (typeof EventCards === 'undefined' || !EventCards.refreshForToday || EventCards._dayKey === null) return;
+    var p = this.vnParts(this.nowMs());
+    if (EventCards._dayKey === p.month + '-' + p.day) return;
+    EventCards.refreshForToday();
+  },
+
   /** Tách giờ Việt Nam từ epoch ms (cộng cố định 7h rồi đọc bằng getUTC*) */
   vnParts: function (ms) {
     var t = new Date(ms + this.TZ_OFFSET_MS);
@@ -161,6 +184,8 @@ var HourChime = {
         self.synced = true;
       }
       try { self.check(); } catch (e) { console.error('HourChime check', e); }
+      // Chưa có giờ chuẩn lần nào (mạng / GAS chưa sẵn sàng lúc mở máy) → thử lại sau 15 giây
+      if (!self.synced) setTimeout(function () { self.syncTime(); }, 15000);
     }
 
     function one() {
@@ -191,6 +216,7 @@ var HourChime = {
 
   check: function () {
     if (!this.started) return;
+    this.syncEventDay();
     var p = this.vnParts(this.nowMs());
     var testing = this.testUntil && Date.now() < this.testUntil;
     if (this.testUntil && !testing) this.testUntil = 0;
