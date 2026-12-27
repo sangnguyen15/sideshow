@@ -23,6 +23,49 @@
  * Thử nhanh (console): HourChime.test(20)  → hiện 20 giây rồi tự tắt.
  *                      HourChime.info()    → xem trạng thái đồng bộ giờ.
  */
+/* ═══════════════════════════════════════════════════════════════
+ * BẢNG NGÀY LỄ – SỬA Ở ĐÂY để thêm / bớt ngày lễ
+ *
+ * Vào ngày lễ, màn hình báo giờ hiện thêm lời chúc to (giờ thu nhỏ lại) và
+ * hiện lâu hơn: HOUR_CHIME_HOLIDAY_MINUTES phút (ngày thường chỉ 1 phút).
+ *
+ * Mỗi ngày lễ là một dòng { ... }, các dòng cách nhau bằng dấu phẩy:
+ *   cal      : 'solar' = dương lịch, 'lunar' = âm lịch
+ *   month    : tháng (theo lịch đã chọn ở cal)
+ *   day      : ngày. Riêng âm lịch: 0 = NGÀY CUỐI THÁNG (dùng cho Giao thừa vì
+ *              ngày cuối tháng Chạp có năm 29, có năm 30 ngày)
+ *   fromHour : (tuỳ chọn) chỉ hiện từ giờ này trở đi trong ngày đó (0–23).
+ *              Ví dụ 20 = chỉ hiện từ 20:00 tối. Bỏ trống = hiện cả ngày.
+ *   theme    : 'red' = nền đỏ chữ vàng, 'cream' = nền kem viền vàng
+ *   badge    : nhãn nhỏ trên cùng, ví dụ 'Mùng 1 Tết' (để '' nếu không cần)
+ *   greet    : dòng lời chúc, ví dụ 'Chúc Mừng Năm Mới'
+ *   big      : dòng chữ lớn nhất. Tự điền được:
+ *                {nam}      → năm dương lịch hôm nay          (vd 2027)
+ *                {nam+1}    → năm dương lịch sau              (vd 2027 vào ngày 31/12/2026)
+ *                {canchi}   → Can Chi của năm âm lịch         (vd Đinh Mùi)
+ *                {canchi+1} → Can Chi của năm âm lịch sau     (dùng cho Giao thừa)
+ *   minutes  : (tuỳ chọn) số phút hiện riêng cho ngày lễ này, bỏ trống = mặc định
+ *
+ * Nếu hai dòng cùng khớp một lúc thì dòng ĐỨNG TRÊN được dùng.
+ * Tháng nhuận âm lịch không tính là ngày lễ (Tết không bao giờ rơi vào tháng nhuận).
+ *
+ * Kiểm tra (console):  HourChime.checkHoliday('2027-02-05', 20)    ← ngày, và giờ (tuỳ chọn)
+ * Xem thử giao diện:   HourChime.test(20, '2027-02-05', 20)         ← 20 giây, ngày, giờ giả lập
+ * ═══════════════════════════════════════════════════════════════ */
+var HOUR_CHIME_HOLIDAY_MINUTES = 2;
+
+var HOUR_CHIME_HOLIDAYS = [
+  /* ── Tết Dương lịch ── */
+  { cal: 'solar', month: 12, day: 31, fromHour: 20, theme: 'red', badge: 'Giao Thừa',      greet: 'Tiễn Năm Cũ',        big: 'Đón Năm {nam+1}' },
+  { cal: 'solar', month: 1,  day: 1,                theme: 'red', badge: 'Tết Dương Lịch', greet: 'Chúc Mừng Năm Mới',  big: '{nam}' },
+
+  /* ── Tết Nguyên Đán (âm lịch) ── */
+  { cal: 'lunar', month: 12, day: 0,  fromHour: 20, theme: 'red', badge: 'Giao Thừa',      greet: 'Tiễn Năm Cũ',        big: 'Đón Xuân {canchi+1}' },
+  { cal: 'lunar', month: 1,  day: 1,                theme: 'red', badge: 'Mùng 1 Tết',     greet: 'Chúc Mừng Năm Mới',  big: 'Xuân {canchi}' },
+  { cal: 'lunar', month: 1,  day: 2,                theme: 'red', badge: 'Mùng 2 Tết',     greet: 'Chúc Mừng Năm Mới',  big: 'Xuân {canchi}' },
+  { cal: 'lunar', month: 1,  day: 3,                theme: 'red', badge: 'Mùng 3 Tết',     greet: 'Chúc Mừng Năm Mới',  big: 'Xuân {canchi}' }
+];
+
 var HourChime = {
 
   /* ── Hằng số ── */
@@ -32,6 +75,7 @@ var HourChime = {
   SYNC_SAMPLES: 3,                    // lấy 3 mẫu, chọn mẫu có độ trễ thấp nhất
   GOOD_RTT_MS: 4000,                  // mẫu có RTT lớn hơn mức này chỉ dùng khi chưa từng đồng bộ
   FADE_MS: 400,                       // khớp transition trong CSS
+  HOLIDAYS: HOUR_CHIME_HOLIDAYS,      // bảng ngày lễ (sửa ở đầu file)
 
   /* ── Trạng thái ── */
   offsetMs: 0,            // giờ chuẩn = Date.now() + offsetMs
@@ -41,6 +85,9 @@ var HourChime = {
   shown: false,           // đang ở trạng thái "hiện" (false khi đang fade-out)
   started: false,
   testUntil: 0,
+  testDate: null,          // ngày giả lập khi thử (chỉ dùng cho HourChime.test)
+  _hdKey: null,           // cache theo ngày: các dòng ngày lễ khớp ngày đó
+  _hdRows: null,
   slideshowRef: null,
   els: null,
   tickTimer: null,
@@ -65,6 +112,9 @@ var HourChime = {
     }
     this.els = {
       root: root,
+      badge: document.getElementById('hc-badge'),
+      greet: document.getElementById('hc-greet'),
+      big: document.getElementById('hc-big'),
       time: document.getElementById('hc-time'),
       dow: document.getElementById('hc-dow'),
       solar: document.getElementById('hc-solar'),
@@ -219,9 +269,13 @@ var HourChime = {
     this.syncEventDay();
     var p = this.vnParts(this.nowMs());
     var testing = this.testUntil && Date.now() < this.testUntil;
-    if (this.testUntil && !testing) this.testUntil = 0;
+    if (this.testUntil && !testing) { this.testUntil = 0; this.testDate = null; }
+    if (testing && this.testDate) p = this.withDate(p, this.testDate);
 
-    var want = testing || p.minute === 0;
+    // Ngày thường hiện 1 phút (phút :00); ngày lễ hiện HOLIDAY_MINUTES phút (:00 đến :02 nếu 3 phút)
+    var hol = this.holidayFor(p);
+    var minutes = hol ? (Number(hol.minutes) || HOUR_CHIME_HOLIDAY_MINUTES) : 1;
+    var want = testing || p.minute < minutes;
     if (want) {
       if (!this.shown) this.show(p);
     } else if (this.shown) {
@@ -294,42 +348,179 @@ var HourChime = {
     return this.CAN[(y + 6) % 10] + ' ' + this.CHI[(y + 8) % 12];
   },
 
+  /** Tất cả dòng trong bảng khớp với ngày dương (y, m, d), chưa xét giờ. Trả về mảng (có thể rỗng). */
+  holidayRows: function (y, m, d) {
+    var table = this.HOLIDAYS || [];
+    var rows = [];
+    var lun = null;
+    var lunNext = null;
+    for (var i = 0; i < table.length; i++) {
+      var h = table[i];
+      if (!h) continue;
+      if (h.cal === 'lunar') {
+        if (!lun) lun = this.lunar.convert(d, m, y, 7);
+        if (lun.leap || lun.month !== Number(h.month)) continue;      // tháng nhuận không tính
+        if (Number(h.day) === 0) {
+          // Ngày cuối tháng âm = ngày mai là mùng 1 của tháng sau
+          if (!lunNext) {
+            var n = new Date(Date.UTC(y, m - 1, d + 1));
+            lunNext = this.lunar.convert(n.getUTCDate(), n.getUTCMonth() + 1, n.getUTCFullYear(), 7);
+          }
+          if (lunNext.day === 1) rows.push(h);
+        } else if (lun.day === Number(h.day)) {
+          rows.push(h);
+        }
+      } else if (Number(h.month) === m && Number(h.day) === d) {
+        rows.push(h);
+      }
+    }
+    return rows;
+  },
+
+  /** Chọn dòng đầu tiên đã đến giờ hiển thị (fromHour). hour bỏ trống = không xét giờ. */
+  pickRow: function (rows, hour) {
+    for (var i = 0; i < rows.length; i++) {
+      var from = Number(rows[i].fromHour);
+      if (hour === undefined || hour === null || !(from > hour)) return rows[i];
+    }
+    return null;
+  },
+
+  /** Ngày lễ khớp (y, m, d) – và giờ hour nếu có. Trả về dòng trong bảng hoặc null. */
+  findHoliday: function (y, m, d, hour) {
+    return this.pickRow(this.holidayRows(y, m, d), hour);
+  },
+
+  /** Ngày lễ đang hiệu lực lúc p (xét cả ngày lẫn giờ). Cache theo ngày vì check() gọi mỗi giây. */
+  holidayFor: function (p) {
+    var key = p.year + '-' + p.month + '-' + p.day;
+    if (this._hdKey !== key || !this._hdRows) {
+      var rows = [];
+      try { rows = this.holidayRows(p.year, p.month, p.day); }
+      catch (e) { console.error('HourChime holiday', e); }
+      this._hdKey = key;
+      this._hdRows = rows;
+    }
+    return this.pickRow(this._hdRows, p.hour);
+  },
+
+  /** Thay ngày của p bằng ngày giả lập (dùng cho HourChime.test với ngày) */
+  withDate: function (p, d) {
+    var q = {};
+    for (var k in p) { if (p.hasOwnProperty(k)) q[k] = p[k]; }
+    q.year = d.year; q.month = d.month; q.day = d.day;
+    q.dow = new Date(Date.UTC(d.year, d.month - 1, d.day)).getUTCDay();
+    if (typeof d.hour === 'number') q.hour = d.hour;   // giả lập giờ (vd để thử Giao thừa chỉ hiện từ 20:00)
+    return q;
+  },
+
+  /** Điền {nam}, {canchi}, {canchi+1} vào chữ của ngày lễ */
+  fillTokens: function (text, p, lun) {
+    var s = String(text === undefined || text === null ? '' : text);
+    s = s.replace(/\{nam\+1\}/g, String(p.year + 1));
+    s = s.replace(/\{nam\}/g, String(p.year));
+    if (lun) {
+      s = s.replace(/\{canchi\+1\}/g, this.canChiYear(lun.year + 1));
+      s = s.replace(/\{canchi\}/g, this.canChiYear(lun.year));
+    }
+    return s;
+  },
+
   render: function (p) {
     var els = this.els;
     if (!els) return;
 
+    var lun = null;
+    try { lun = this.lunar.convert(p.day, p.month, p.year, 7); }
+    catch (e) { console.error('HourChime lunar', e); }
+
+    var hol = this.holidayFor(p);
+    var root = els.root;
+
     if (els.time) els.time.textContent = this.pad(p.hour) + ':' + this.pad(p.minute);
 
     var dateText = 'ngày ' + this.pad(p.day) + ' tháng ' + this.pad(p.month) + ' năm ' + p.year;
-    if (els.dow) {
-      // Thứ một dòng riêng, ngày tháng năm to bên dưới
-      els.dow.textContent = this.DOW[p.dow];
-      if (els.solar) els.solar.textContent = dateText.charAt(0).toUpperCase() + dateText.slice(1);
-    } else if (els.solar) {
-      els.solar.textContent = this.DOW[p.dow] + ', ' + dateText;   // dự phòng nếu index.html cũ chưa có #hc-dow
+
+    if (hol) {
+      /* ── Ngày lễ: lời chúc to, giờ thu nhỏ ── */
+      root.classList.add('holiday');
+      root.classList.remove('theme-red');
+      if (hol.theme === 'red') root.classList.add('theme-red');
+
+      var big = this.fillTokens(hol.big, p, lun);
+      if (els.badge) els.badge.textContent = this.fillTokens(hol.badge, p, lun);
+      if (els.greet) els.greet.textContent = this.fillTokens(hol.greet, p, lun);
+      if (els.big) {
+        els.big.textContent = big;
+        els.big.classList.remove('short', 'long');
+        if (big.length <= 6) els.big.classList.add('short');       // ví dụ "2027": cỡ chữ rất lớn
+        else if (big.length > 14) els.big.classList.add('long');   // dòng dài: thu nhỏ để vừa màn hình
+      }
+      if (els.dow) els.dow.textContent = '';
+      if (els.solar) els.solar.textContent = this.DOW[p.dow] + ', ' + dateText;
+    } else {
+      /* ── Ngày thường: như cũ ── */
+      root.classList.remove('holiday');
+      root.classList.remove('theme-red');
+      if (els.badge) els.badge.textContent = '';
+      if (els.greet) els.greet.textContent = '';
+      if (els.big) els.big.textContent = '';
+
+      if (els.dow) {
+        // Thứ một dòng riêng, ngày tháng năm to bên dưới
+        els.dow.textContent = this.DOW[p.dow];
+        if (els.solar) els.solar.textContent = dateText.charAt(0).toUpperCase() + dateText.slice(1);
+      } else if (els.solar) {
+        els.solar.textContent = this.DOW[p.dow] + ', ' + dateText;   // dự phòng nếu index.html cũ chưa có #hc-dow
+      }
     }
 
     if (els.lunar) {
-      var text = '';
-      try {
-        var l = this.lunar.convert(p.day, p.month, p.year, 7);
-        text = 'Âm lịch: ngày ' + l.day + ' tháng ' + l.month + (l.leap ? ' nhuận' : '') +
-          ' năm ' + this.canChiYear(l.year);
-      } catch (e) {
-        console.error('HourChime lunar', e);
-      }
-      els.lunar.textContent = text;
+      els.lunar.textContent = lun
+        ? 'Âm lịch: ngày ' + lun.day + ' tháng ' + lun.month + (lun.leap ? ' nhuận' : '') + ' năm ' + this.canChiYear(lun.year)
+        : '';
     }
   },
 
   /* ═══════════════════════ THỬ NHANH / DEBUG ═══════════════════════ */
 
-  /** Hiện báo giờ trong `sec` giây (mặc định 20) với giờ hiện tại, để thử luồng mà không cần chờ giờ tròn */
-  test: function (sec) {
+  /**
+   * Hiện báo giờ trong `sec` giây (mặc định 20) với giờ hiện tại, để thử luồng mà không cần chờ giờ tròn.
+   * Giả lập NGÀY để xem giao diện ngày lễ:  HourChime.test(20, '2027-02-06')
+   * Giả lập cả GIỜ (Giao thừa chỉ hiện từ 20:00): HourChime.test(20, '2027-02-05', 20)
+   */
+  test: function (sec, dateStr, hour) {
     sec = Number(sec) || 20;
+    this.testDate = null;
+    if (dateStr) {
+      var m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(String(dateStr).trim());
+      if (!m) return 'Ngày giả lập phải có dạng YYYY-MM-DD, ví dụ 2027-02-06';
+      this.testDate = { year: Number(m[1]), month: Number(m[2]), day: Number(m[3]) };
+      if (hour !== undefined && hour !== null && !isNaN(Number(hour))) this.testDate.hour = Number(hour);
+    }
     this.testUntil = Date.now() + sec * 1000;
+    this._hdKey = null;                 // buộc tính lại ngày lễ theo ngày giả lập
     this.check();
-    return 'HourChime test ' + sec + 's';
+    return 'HourChime test ' + sec + 's' + (dateStr ? ' (ngày ' + dateStr + (this.testDate && typeof this.testDate.hour === 'number' ? ', giờ ' + this.testDate.hour : '') + ')' : '');
+  },
+
+  /** Xem ngày (YYYY-MM-DD) và giờ (tuỳ chọn) có phải ngày lễ không, kèm ngày âm lịch tương ứng */
+  checkHoliday: function (dateStr, hour) {
+    var m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(String(dateStr || '').trim());
+    if (!m) return 'Dùng dạng YYYY-MM-DD, ví dụ 2027-02-06';
+    var y = Number(m[1]), mo = Number(m[2]), d = Number(m[3]);
+    var lun = this.lunar.convert(d, mo, y, 7);
+    var rows = this.holidayRows(y, mo, d);
+    var hasHour = hour !== undefined && hour !== null && !isNaN(Number(hour));
+    var hol = this.pickRow(rows, hasHour ? Number(hour) : undefined);
+    var out = {
+      ngay: dateStr,
+      amLich: lun.day + '/' + lun.month + (lun.leap ? ' nhuận' : '') + ' năm ' + this.canChiYear(lun.year),
+      ngayLe: hol ? ((hol.badge ? hol.badge + ' – ' : '') + this.fillTokens(hol.greet, { year: y }, lun) + ' – ' + this.fillTokens(hol.big, { year: y }, lun)) : null
+    };
+    if (rows.length && !hol) out.ghiChu = 'Ngày này có lễ nhưng chỉ hiện từ ' + rows[0].fromHour + ':00 trở đi';
+    else if (hol && Number(hol.fromHour) > 0) out.ghiChu = 'Chỉ hiện từ ' + hol.fromHour + ':00 trở đi';
+    return out;
   },
 
   info: function () {
@@ -340,7 +531,8 @@ var HourChime = {
       offsetMs: Math.round(this.offsetMs),
       lastRttMs: this.lastRttMs,
       active: this.active,
-      shown: this.shown
+      shown: this.shown,
+      holidayToday: (function (self, pp) { var x = self.holidayFor(pp); return x ? (x.badge || x.greet) : null; })(this, p)
     };
   }
 };
