@@ -655,3 +655,140 @@ body.idle #status-bar {
   line-height: 1.3;
   color: #7d6638;
 }
+
+/* ========== HOUR CHIME – NGÀY LỄ: lời chúc to, giờ thu nhỏ ========== */
+/* Mặc định (ngày thường) các phần tử ngày lễ ẩn hẳn */
+.hc-badge,
+.hc-greet,
+.hc-big,
+.hc-rule-top,
+.hc-blossom { display: none; }
+
+.hc-badge:empty,
+.hc-greet:empty,
+.hc-big:empty,
+.hc-dow:empty { display: none !important; }
+
+.hour-overlay.holiday .hc-badge { display: inline-block; }
+.hour-overlay.holiday .hc-greet,
+.hour-overlay.holiday .hc-big   { display: block; }
+.hour-overlay.holiday .hc-rule-top { display: block; }
+.hour-overlay.holiday .hc-rule     { display: none; }
+
+.hour-overlay.holiday .hc-badge {
+  margin-bottom: 1.8vmin;
+  padding: 0.6vmin 3.2vmin;
+  font-size: 5.2vmin;
+  font-size: min(5.6vmin, 3.4vw);
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: 0.04em;
+  border: 0.4vmin solid #c9a227;
+  border-radius: 6vmin;
+  color: #8a6912;
+}
+
+.hour-overlay.holiday .hc-greet {
+  font-size: 10vmin;
+  font-size: min(11.5vmin, 6.4vw);
+  font-weight: 800;
+  line-height: 1.15;
+  color: #8a6912;
+}
+
+.hour-overlay.holiday .hc-big {
+  font-size: 17vmin;
+  font-size: min(19vmin, 10.5vw);
+  font-weight: 800;
+  line-height: 1.05;
+  color: #b8891a;
+}
+.hour-overlay.holiday .hc-big.short {          /* ví dụ "2027" */
+  font-size: 26vmin;
+  font-size: min(31vmin, 17vw);
+  line-height: 0.95;
+  letter-spacing: 0.02em;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.hour-overlay.holiday .hc-big.long {           /* dòng dài, ví dụ "Đón Xuân Đinh Mùi" */
+  font-size: 12vmin;
+  font-size: min(14vmin, 7.9vw);
+}
+
+@supports ((-webkit-background-clip: text) or (background-clip: text)) {
+  .hour-overlay.holiday .hc-big {
+    background: linear-gradient(175deg, #d4a020 0%, #b8891a 45%, #7a5c08 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    -webkit-text-fill-color: transparent;
+  }
+}
+
+.hour-overlay.holiday .hc-rule-top {
+  width: min(55%, 75vmin);
+  height: 0.3vmin;
+  min-height: 2px;
+  margin: 2.8vmin auto 2.4vmin;
+  background: linear-gradient(90deg, transparent, #c9a227, transparent);
+}
+
+/* Giờ thu nhỏ để nhường chỗ cho lời chúc */
+.hour-overlay.holiday .hc-time {
+  font-size: 11vmin;
+  font-size: min(13vmin, 8vw);
+  line-height: 1;
+}
+
+.hour-overlay.holiday .hc-solar {
+  margin-top: 1.6vmin;
+  font-size: 4.6vmin;
+  font-size: min(5.4vmin, 3.3vw);
+}
+.hour-overlay.holiday .hc-lunar {
+  margin-top: 0.6vmin;
+  font-size: 4vmin;
+  font-size: min(4.7vmin, 2.9vw);
+}
+
+/* ---------- Giao diện ĐỎ (Tết âm): nền đỏ đậm, chữ vàng ---------- */
+.hour-overlay.theme-red {
+  background: #9e1b1b;
+  background: radial-gradient(ellipse at 50% 40%, #ab2020 0%, #9e1b1b 55%, #861414 100%);
+  color: #fbe9c0;
+}
+.hour-overlay.theme-red::before {
+  border-color: #e0b84a;
+  box-shadow: 0 0 0 0.28vmin #7e1313;
+}
+.hour-overlay.theme-red::after {
+  border-color: rgba(242, 210, 122, 0.7);
+}
+.hour-overlay.theme-red .hc-badge { color: #f2d27a; border-color: #e0b84a; }
+.hour-overlay.theme-red .hc-greet { color: #fbe9c0; }
+.hour-overlay.theme-red .hc-big {
+  color: #f2d27a;
+  background: none;
+  -webkit-text-fill-color: #f2d27a;
+}
+.hour-overlay.theme-red .hc-rule-top {
+  background: linear-gradient(90deg, transparent, #e0b84a, transparent);
+}
+.hour-overlay.theme-red .hc-time {
+  color: #f2d27a;
+  background: none;
+  -webkit-text-fill-color: #f2d27a;
+}
+.hour-overlay.theme-red .hc-solar { color: #fbe9c0; }
+.hour-overlay.theme-red .hc-lunar { color: #e8c98a; }
+
+/* Hoa mai ở hai góc (chỉ giao diện đỏ) */
+.hour-overlay.theme-red .hc-blossom {
+  display: block;
+  position: absolute;
+  width: 13vmin;
+  height: 13vmin;
+  pointer-events: none;
+}
+.hc-blossom-tl { top: 5vmin; left: 5vmin; }
+.hc-blossom-br { bottom: 5vmin; right: 5vmin; }
